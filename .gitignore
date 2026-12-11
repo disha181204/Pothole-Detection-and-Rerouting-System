@@ -1,0 +1,44 @@
+# Python cache
+__pycache__/
+*.py[cod]
+
+# Virtual environment
+venv/
+.venv/
+
+# Environment variables
+.env
+
+# SQLite database
+database/*.db
+database/*.sqlite
+database/*.sqlite3
+
+# IDE files
+.vscode/
+
+# Temporary files
+*.log
+.DS_Store
+# Large files not required by the current Flask app
+osm_data/
+models/
+*.pbf
+# Backup application files
+app_1.py
+app_backup.py
+
+# Backup styles
+static/css/style_b1.css
+
+# Backup HTML files
+templates/index_12.html
+templates/index__2.html
+templates/index__3.html
+templates/index_b2.html
+templates/index_backup.html
+templates/index_backup1.html
+templates/index_navigation.html
+database/bengaluru_roads.csv
+database/potholes_with_roads.csv
+database/potholes_with_roads_improved.csv

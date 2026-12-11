@@ -1,0 +1,2961 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Pothole Detection System</title>
+
+    <link rel="stylesheet"
+          href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='css/style.css') }}">
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+    <!-- WELCOME SCREEN STYLES -->
+    <style>
+
+        #welcome-screen {
+            position: fixed;
+            inset: 0;
+            z-index: 10000;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 24px;
+
+            background:
+                radial-gradient(
+                    circle at 50% 35%,
+                    rgba(36, 105, 180, 0.28),
+                    transparent 38%
+                ),
+                linear-gradient(
+                    135deg,
+                    #081326 0%,
+                    #101f38 55%,
+                    #142b4b 100%
+                );
+
+            opacity: 1;
+            visibility: visible;
+
+            transition:
+                opacity 0.8s ease,
+                visibility 0.8s ease;
+        }
+
+        #welcome-screen.welcome-hidden {
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
+        }
+
+        .welcome-content {
+            width: min(720px, 100%);
+            text-align: center;
+            animation: welcome-rise 0.9s ease both;
+        }
+
+        .welcome-icon {
+            width: 82px;
+            height: 82px;
+            margin: 0 auto 24px;
+
+            display: grid;
+            place-items: center;
+
+            color: #70b8ff;
+            background: rgba(112, 184, 255, 0.10);
+            border: 1px solid rgba(112, 184, 255, 0.32);
+            border-radius: 24px;
+
+            box-shadow: 0 0 38px rgba(35, 139, 255, 0.16);
+        }
+
+        .welcome-icon svg {
+            width: 48px;
+            height: 48px;
+        }
+
+        .welcome-eyebrow {
+            margin-bottom: 10px;
+            color: #91caff;
+            font-size: 13px;
+            font-weight: 700;
+            letter-spacing: 5px;
+        }
+
+        .welcome-title {
+            color: #f2f7ff;
+            font-size: clamp(30px, 5vw, 48px);
+            line-height: 1.2;
+            font-weight: 750;
+            letter-spacing: 0.2px;
+            margin-bottom: 14px;
+        }
+
+        .welcome-tagline {
+            color: #b8cbe3;
+            font-size: clamp(15px, 2.5vw, 19px);
+            margin-bottom: 30px;
+        }
+
+        .welcome-loader {
+            display: flex;
+            justify-content: center;
+            gap: 8px;
+            margin: 0 auto 13px;
+        }
+
+        .welcome-loader span {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #70b8ff;
+            animation: welcome-pulse 1s ease-in-out infinite;
+        }
+
+        .welcome-loader span:nth-child(2) {
+            animation-delay: 0.15s;
+        }
+
+        .welcome-loader span:nth-child(3) {
+            animation-delay: 0.3s;
+        }
+
+        .welcome-caption {
+            color: #829bb9;
+            font-size: 12px;
+            letter-spacing: 0.4px;
+        }
+
+        @keyframes welcome-rise {
+            from {
+                opacity: 0;
+                transform: translateY(18px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        @keyframes welcome-pulse {
+            0%, 80%, 100% {
+                opacity: 0.35;
+                transform: scale(0.75);
+            }
+
+            40% {
+                opacity: 1;
+                transform: scale(1.15);
+            }
+        }
+
+        @media (max-width: 480px) {
+            .welcome-icon {
+                width: 70px;
+                height: 70px;
+                border-radius: 20px;
+            }
+
+            .welcome-icon svg {
+                width: 40px;
+                height: 40px;
+            }
+        }
+
+
+        /* MAP LEGEND */
+        .map-legend {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 14px 22px;
+            margin: 16px 0 8px;
+            padding: 14px 16px;
+            background: #101e34;
+            border: 1px solid #294466;
+            border-radius: 12px;
+            color: #dce9f8;
+            font-size: 13px;
+        }
+
+        .legend-item {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .legend-dot {
+            display: inline-block;
+            width: 12px;
+            height: 12px;
+            flex: 0 0 12px;
+            border-radius: 50%;
+        }
+
+        .legend-red {
+            background: #f44336;
+            border: 2px solid #d32f2f;
+        }
+
+        .legend-orange {
+            background: #ff9800;
+            border: 2px solid #e65100;
+        }
+
+        .legend-blue {
+            width: 22px;
+            height: 4px;
+            flex-basis: 22px;
+            border-radius: 4px;
+            background: #1565c0;
+        }
+
+
+        /* RECOMMENDED ROUTE BADGE */
+        .recommended-badge {
+            display: inline-block;
+            margin: 8px 0 12px;
+            padding: 6px 12px;
+            color: #ffffff;
+            background: linear-gradient(135deg, #168cff, #1762d1);
+            border: 1px solid #70b8ff;
+            border-radius: 20px;
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 0.7px;
+        }
+
+
+        /* POTHOLE STATISTICS PANEL */
+        .statistics-section {
+            margin: 22px 0;
+            padding: 20px;
+            background: #14233d;
+            border: 1px solid #294466;
+            border-radius: 14px;
+        }
+
+        .statistics-section h2 {
+            margin: 0 0 16px;
+            color: #70b8ff;
+        }
+
+        .statistics-grid {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 14px;
+        }
+
+        .stat-card {
+            padding: 16px 12px;
+            text-align: center;
+            background: #101e34;
+            border: 1px solid #355276;
+            border-radius: 12px;
+        }
+
+        .stat-value {
+            display: block;
+            margin-bottom: 7px;
+            color: #70b8ff;
+            font-size: 25px;
+            font-weight: 700;
+        }
+
+        .stat-label {
+            color: #c5d5e8;
+            font-size: 12px;
+            line-height: 1.4;
+        }
+
+
+        /* HOW IT WORKS */
+        .how-it-works {
+            margin: 22px 0;
+            padding: 24px;
+            background: linear-gradient(145deg, #172b49, #12233d);
+            border: 1px solid rgba(112, 184, 255, 0.16);
+            border-radius: 18px;
+        }
+
+        .how-it-works h2 {
+            margin: 0 0 8px;
+            color: #70b8ff;
+            text-align: center;
+        }
+
+        .how-intro {
+            margin: 0 0 22px;
+            color: #a9bfd9;
+            text-align: center;
+            font-size: 14px;
+        }
+
+        .how-steps {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 16px;
+        }
+
+        .how-step {
+            padding: 20px 16px;
+            text-align: center;
+            background: rgba(8, 22, 42, 0.58);
+            border: 1px solid rgba(112, 184, 255, 0.14);
+            border-radius: 14px;
+        }
+
+        .how-step-icon {
+            width: 48px;
+            height: 48px;
+            margin: 0 auto 13px;
+            display: grid;
+            place-items: center;
+            color: #82c2ff;
+            background: rgba(35, 139, 255, 0.13);
+            border-radius: 14px;
+            font-size: 23px;
+        }
+
+        .how-step h3 {
+            color: #e5f1ff;
+            font-size: 16px;
+        }
+
+        .how-step p {
+            color: #a9bfd9;
+            font-size: 13px;
+            line-height: 1.6;
+        }
+
+
+        /* LOADING PANEL */
+        #loadingPanel {
+            display: none;
+            margin: 16px 0;
+            padding: 15px;
+            color: #c5d5e8;
+            background: #14233d;
+            border: 1px solid #355276;
+            border-radius: 12px;
+        }
+
+        #status {
+            margin: 12px 0;
+            color: #70b8ff;
+            font-size: 13px;
+            font-weight: 600;
+        }
+
+
+        /* ROUTE CARDS */
+        #routeCards {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+            gap: 16px;
+            margin-top: 18px;
+        }
+
+        .route-card {
+            padding: 20px;
+            cursor: pointer;
+            background: #14233d;
+            border: 1px solid #355276;
+            border-radius: 15px;
+            transition: transform 0.2s ease, border 0.2s ease;
+        }
+
+        .route-card:hover {
+            transform: translateY(-4px);
+            border-color: #70b8ff;
+        }
+
+        .route-card.selected {
+            border: 2px solid #70b8ff;
+            box-shadow: 0 0 18px rgba(35, 139, 255, 0.15);
+        }
+
+        .route-card h3 {
+            color: #eaf4ff;
+            margin-top: 0;
+        }
+
+        .route-card p {
+            color: #c5d5e8;
+            font-size: 13px;
+            line-height: 1.6;
+        }
+
+        .score-meter {
+            height: 7px;
+            margin: 8px 0 14px;
+            overflow: hidden;
+            background: #263b59;
+            border-radius: 10px;
+        }
+
+        .score-meter span {
+            display: block;
+            height: 100%;
+            background: linear-gradient(90deg, #168cff, #70b8ff);
+            border-radius: 10px;
+        }
+
+
+        /* ABOUT AND DATASET */
+        .dashboard-section {
+            margin: 22px 0;
+            padding: 24px;
+            background: linear-gradient(145deg, #172b49, #12233d);
+            border: 1px solid rgba(112, 184, 255, 0.16);
+            border-radius: 18px;
+        }
+
+        .dashboard-section h2 {
+            margin-top: 0;
+            color: #70b8ff;
+        }
+
+        .dashboard-section p {
+            color: #c5d5e8;
+            font-size: 14px;
+            line-height: 1.8;
+        }
+
+        .section-sub {
+            color: #9fb4ce !important;
+            font-size: 12px !important;
+        }
+
+
+        /* USER PROFILE */
+        .profile-form {
+            display: grid;
+            grid-template-columns: 1fr 1fr auto;
+            gap: 12px;
+            align-items: end;
+        }
+
+        .profile-form label {
+            display: block;
+            margin-bottom: 7px;
+            color: #c5d5e8;
+            font-size: 12px;
+        }
+
+        .profile-form input {
+            box-sizing: border-box;
+            width: 100%;
+            padding: 11px 12px;
+            color: #edf6ff;
+            background: #0e1d33;
+            border: 1px solid #355276;
+            border-radius: 9px;
+        }
+
+        .profile-form button {
+            padding: 11px 18px;
+            color: #ffffff;
+            background: #176fd0;
+            border: 0;
+            border-radius: 9px;
+            cursor: pointer;
+            font-weight: 700;
+        }
+
+        .profile-message {
+            color: #8fd5a6;
+            font-size: 12px;
+            margin-top: 10px;
+        }
+
+        .profile-chip {
+            display: flex;
+            align-items: center;
+            gap: 9px;
+            padding: 8px 13px;
+            border: 1px solid #355276;
+            border-radius: 30px;
+            color: #dce9f8;
+            background: #14233d;
+            font-size: 12px;
+            white-space: nowrap;
+        }
+
+        .profile-avatar {
+            width: 30px;
+            height: 30px;
+            display: grid;
+            place-items: center;
+            border-radius: 50%;
+            background: #1b4a78;
+            color: #a9d5ff;
+            font-weight: 700;
+        }
+
+
+        /* FOOTER */
+        .site-footer {
+            margin-top: 28px;
+            padding: 20px 16px;
+            text-align: center;
+            color: #9fb4ce;
+            background: #101e34;
+            border: 1px solid #294466;
+            border-radius: 14px;
+            font-size: 13px;
+            line-height: 1.7;
+        }
+
+        .site-footer strong {
+            color: #70b8ff;
+        }
+
+        .site-footer p {
+            margin: 4px 0;
+        }
+
+
+
+    /* MAIN APPLICATION LAYOUT */
+
+    body {
+        margin: 0;
+        min-height: 100vh;
+        background: #0b1426;
+        color: #e5efff;
+    }
+
+    .app-shell {
+        display: flex;
+        min-height: 100vh;
+    }
+
+    /* SIDEBAR */
+
+    .sidebar {
+        width: 255px;
+        flex: 0 0 255px;
+        position: sticky;
+        top: 0;
+        height: 100vh;
+        overflow-y: auto;
+        box-sizing: border-box;
+        padding: 25px 17px;
+        background: #0d1b30;
+        border-right: 1px solid #294466;
+        z-index: 1000;
+    }
+
+    .brand {
+        display: flex;
+        align-items: center;
+        gap: 11px;
+        padding: 5px 9px 25px;
+        border-bottom: 1px solid #294466;
+    }
+
+    .brand-mark {
+        width: 40px;
+        height: 40px;
+        display: grid;
+        place-items: center;
+        border-radius: 12px;
+        background: #17375c;
+        color: #70b8ff;
+        font-size: 21px;
+    }
+
+    .brand strong {
+        display: block;
+        color: #edf6ff;
+        font-size: 15px;
+        line-height: 1.35;
+    }
+
+    .brand small {
+        color: #8ea8c7;
+        font-size: 10px;
+        letter-spacing: 1.2px;
+    }
+
+    .nav-label {
+        margin: 25px 10px 10px;
+        color: #7892b1;
+        font-size: 10px;
+        font-weight: 700;
+        letter-spacing: 1.5px;
+    }
+
+    .side-nav {
+        display: grid;
+        gap: 6px;
+    }
+        .side-nav a {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 12px 13px;
+        color: #b7c9df;
+        text-decoration: none;
+        border-radius: 10px;
+        font-size: 13px;
+        transition: 0.2s;
+    }
+
+    .side-nav a:hover,
+    .side-nav a.active {
+        color: #eaf5ff;
+        background: #193454;
+    }
+
+    .side-nav a.active {
+        box-shadow: inset 3px 0 #70b8ff;
+    }
+
+    .nav-icon {
+        width: 20px;
+        text-align: center;
+        font-size: 17px;
+    }
+
+    .sidebar-note {
+        margin-top: 28px;
+        padding: 13px;
+        background: #142945;
+        border: 1px solid #294466;
+        border-radius: 12px;
+        color: #9fb4ce;
+        font-size: 11px;
+        line-height: 1.6;
+    }
+
+    .main-area {
+        min-width: 0;
+        flex: 1;
+        padding: 26px clamp(16px, 3vw, 42px) 35px;
+    }
+
+    .topbar {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 15px;
+        margin-bottom: 22px;
+    }
+
+    .topbar h1 {
+        margin: 0;
+        color: #70b8ff;
+        font-size: clamp(23px, 3vw, 31px);
+    }
+
+    .topbar p {
+        margin: 6px 0 0;
+        color: #9fb4ce;
+        font-size: 13px;
+    }
+
+    .app-view {
+        display: none;
+    }
+
+    .app-view.active {
+        display: block;
+        animation: viewFade 0.3s ease;
+    }
+
+    @keyframes viewFade {
+        from {
+            opacity: 0;
+            transform: translateY(8px);
+        }
+
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+
+    .map-section {
+        margin: 0 0 18px;
+        padding: 20px;
+        background: #14233d;
+        border: 1px solid rgba(112,184,255,.16);
+        border-radius: 17px;
+    }
+
+    .map-section h2 {
+        margin: 0 0 8px;
+        color: #70b8ff;
+    }
+
+    #map {
+        width: 100%;
+        height: 430px;
+        min-height: 330px;
+        border-radius: 12px;
+        z-index: 1;
+    }
+
+    .location-panel {
+        display: grid;
+        grid-template-columns: 1fr 1fr auto;
+        align-items: end;
+        gap: 14px;
+        margin: 0 0 18px;
+        padding: 19px;
+        background: #14233d;
+        border: 1px solid #294466;
+        border-radius: 16px;
+    }
+
+    .location-panel label {
+        display: block;
+        margin: 0 0 7px;
+        color: #c5d5e8;
+        font-size: 12px;
+    }
+
+    .location-panel input {
+        box-sizing: border-box;
+        width: 100%;
+        padding: 12px 13px;
+        color: #edf6ff;
+        background: #0e1d33;
+        border: 1px solid #355276;
+        border-radius: 9px;
+        outline: none;
+    }
+
+    .location-panel input:focus {
+        border-color: #70b8ff;
+        box-shadow: 0 0 0 3px rgba(112,184,255,.1);
+    }
+
+    .location-panel button {
+        padding: 12px 20px;
+        border: 0;
+        border-radius: 9px;
+        color: white;
+        background: linear-gradient(135deg,#168cff,#1762d1);
+        font-weight: 700;
+        cursor: pointer;
+        white-space: nowrap;
+    }
+
+    .location-panel button:disabled {
+        opacity: .6;
+        cursor: not-allowed;
+    }
+
+    @media(max-width:1050px) {
+        .sidebar {
+            width: 215px;
+            flex-basis: 215px;
+        }
+
+        .statistics-grid {
+            grid-template-columns: repeat(3,minmax(0,1fr));
+        }
+    }
+
+    @media(max-width:760px) {
+        .app-shell {
+            display: block;
+        }
+
+        .sidebar {
+            position: relative;
+            width: auto;
+            height: auto;
+            padding: 12px 14px;
+            border-right: 0;
+            border-bottom: 1px solid #294466;
+        }
+
+        .brand {
+            padding: 3px 5px 12px;
+        }
+
+        .nav-label,
+        .sidebar-note {
+            display: none;
+        }
+
+        .side-nav {
+            display: flex;
+            overflow-x: auto;
+            padding-top: 10px;
+        }
+
+        .side-nav a {
+            flex: 0 0 auto;
+            padding: 9px 11px;
+            font-size: 11px;
+        }
+
+        .main-area {
+            padding: 18px 13px 28px;
+        }
+
+        .location-panel,
+        .profile-form {
+            grid-template-columns: 1fr;
+        }
+
+        .location-panel button {
+            width: 100%;
+        }
+    }
+
+    @media(max-width:480px) {
+        #map {
+            height: 340px;
+        }
+
+        .statistics-grid {
+            grid-template-columns: repeat(2,minmax(0,1fr));
+        }
+
+        .map-section,
+        .dashboard-section,
+        .statistics-section {
+            padding: 15px;
+        }
+    }
+
+    /* Hide empty status bar */
+    #status:empty {
+        display: none !important;
+    }
+
+
+        /* LIVE NAVIGATION CONTROLS */
+        .navigation-controls {
+            margin-top: 18px;
+            padding: 18px;
+            background: #101e34;
+            border: 1px solid #355276;
+            border-radius: 12px;
+        }
+        .navigation-controls h3 { margin: 0 0 8px; color: #70b8ff; }
+        .navigation-controls p { color: #c5d5e8; font-size: 13px; line-height: 1.6; }
+        .navigation-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+        .navigation-actions button {
+            padding: 11px 17px; border: 0; border-radius: 9px;
+            color: #fff; background: linear-gradient(135deg,#168cff,#1762d1);
+            font-weight: 700; cursor: pointer;
+        }
+        .navigation-actions button.stop-navigation { background: #b42332; }
+        .navigation-actions button:disabled { opacity: .6; cursor: not-allowed; }
+        #navigationStatus { margin-top: 12px; color: #8fd5ff; font-size: 13px; }
+        .vehicle-location-marker {
+            width: 30px; height: 30px; display: grid; place-items: center;
+            color: #fff; background: #1677ed; border: 3px solid #fff;
+            border-radius: 50%; box-shadow: 0 1px 9px rgba(0,0,0,.55);
+            font-size: 17px; font-weight: 900;
+        }
+
+    
+        /* CLEAN ROUTE SEARCH LAYOUT */
+        .location-panel {
+            grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(150px, auto);
+            align-items: end;
+            column-gap: 14px;
+            row-gap: 12px;
+        }
+
+        .location-panel > div {
+            min-width: 0;
+            align-self: stretch;
+        }
+
+        .location-panel label {
+            min-height: 20px;
+        }
+
+        .location-panel input {
+            display: block;
+            width: 100%;
+            height: 46px;
+            margin: 0;
+        }
+
+        #useCurrentLocationButton {
+            display: block;
+            width: 100%;
+            min-height: 42px;
+            margin-top: 9px;
+            padding: 10px 12px;
+            white-space: normal;
+            line-height: 1.35;
+            background: #174b78;
+        }
+
+        #findRoutesButton {
+            width: auto;
+            min-width: 150px;
+            min-height: 46px;
+            align-self: end;
+            padding: 12px 20px;
+        }
+
+        .turn-instructions {
+            margin-top: 20px;
+            padding: 20px;
+            background: #101e34;
+            border: 1px solid #355276;
+            border-radius: 13px;
+        }
+
+        .turn-instructions h3 {
+            margin: 0 0 8px;
+            color: #70b8ff;
+        }
+
+        .turn-instructions-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            flex-wrap: wrap;
+            margin-bottom: 12px;
+        }
+
+        .turn-instructions-header h3 {
+            margin: 0;
+        }
+
+        .toggle-directions-button {
+            padding: 8px 12px;
+            color: #dceeff;
+            background: #1b4168;
+            border: 1px solid #4b78a6;
+            border-radius: 8px;
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        .toggle-directions-button:hover {
+            background: #245783;
+        }
+
+        .turn-step-list {
+            display: grid;
+            gap: 10px;
+            margin: 16px 0 0;
+            padding: 0;
+            list-style: none;
+        }
+
+        .turn-step {
+            display: flex;
+            align-items: flex-start;
+            gap: 12px;
+            padding: 12px;
+            background: #172b49;
+            border: 1px solid #294466;
+            border-radius: 10px;
+        }
+
+        .turn-step-number {
+            display: grid;
+            place-items: center;
+            flex: 0 0 28px;
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            color: #071426;
+            background: #70b8ff;
+            font-size: 13px;
+            font-weight: 800;
+        }
+
+        .turn-step-copy {
+            display: flex;
+            flex: 1;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            gap: 6px 14px;
+            min-width: 0;
+        }
+
+        .turn-step-copy strong {
+            color: #e5efff;
+            font-size: 13px;
+            line-height: 1.5;
+        }
+
+        .turn-step-copy small {
+            color: #9fb4ce;
+            white-space: nowrap;
+        }
+
+        @media (max-width: 900px) {
+            .location-panel {
+                grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+            }
+
+            #findRoutesButton {
+                grid-column: 1 / -1;
+                width: 100%;
+            }
+        }
+
+        @media (max-width: 760px) {
+            .location-panel {
+                grid-template-columns: 1fr;
+            }
+
+            #findRoutesButton {
+                grid-column: auto;
+                width: 100%;
+            }
+        }
+\n    </style>
+</head>
+
+<body>
+
+<!-- WELCOME SCREEN -->
+
+<div id="welcome-screen">
+
+    <div class="welcome-content">
+
+        <div class="welcome-icon">
+
+            <svg viewBox="0 0 64 64" fill="none">
+                <path d="M32 5C20 5 11 14 11 26c0 15 21 33 21 33s21-18 21-33C53 14 44 5 32 5Z"
+                      stroke="currentColor" stroke-width="4"/>
+                <circle cx="32" cy="26" r="7"
+                        stroke="currentColor" stroke-width="4"/>
+            </svg>
+
+        </div>
+
+        <p class="welcome-eyebrow">WELCOME TO</p>
+
+        <h1 class="welcome-title">
+            Pothole Detection System
+        </h1>
+
+        <p class="welcome-tagline">
+            Smarter routes. Better road awareness.
+        </p>
+
+        <div class="welcome-loader">
+            <span></span>
+            <span></span>
+            <span></span>
+        </div>
+
+        <p class="welcome-caption">
+            Preparing your route experience...
+        </p>
+
+    </div>
+
+</div>
+
+
+<!-- APPLICATION SHELL -->
+
+<div class="app-shell">
+
+    <!-- LEFT SIDEBAR -->
+
+    <aside class="sidebar">
+
+        <div class="brand">
+
+            <div class="brand-mark">⌖</div>
+
+            <div>
+                <strong>Pothole Detection</strong>
+                <small>SMART ROAD ANALYSIS</small>
+            </div>
+
+        </div>
+
+        <div class="nav-label">MAIN MENU</div>
+
+        <nav class="side-nav" aria-label="Main navigation">
+
+            <a href="#home"
+               class="active"
+               data-view="home-view"
+               data-title="Pothole Detection System">
+
+                <span class="nav-icon">⌂</span>
+                Home
+
+            </a>
+
+            <a href="#how"
+               data-view="how-view"
+               data-title="How It Works">
+
+                <span class="nav-icon">☷</span>
+                How It Works
+
+            </a>
+
+            <a href="#profile"
+               data-view="profile-view"
+               data-title="User Profile">
+
+                <span class="nav-icon">♙</span>
+                User Profile
+
+            </a>
+
+        </nav>
+
+        <div class="sidebar-note">
+
+            Route comparisons are based on available pothole reports.
+
+            A road with no recorded reports is not necessarily
+            pothole-free.
+
+        </div>
+
+    </aside>
+
+
+    <!-- MAIN CONTENT AREA -->
+
+    
+<main class="main-area">
+
+    <header class="topbar">
+
+        <div>
+            <h1>Pothole Detection System</h1>
+
+            <p>
+                Compare routes using available pothole location data.
+            </p>
+        </div>
+
+        <div class="profile-chip"
+             data-user-name="{{ session.get('user_name', '') }}"
+             data-user-email="{{ session.get('user_email', '') }}">
+
+            <span class="profile-avatar" id="profileInitial">
+                U
+            </span>
+
+            <span id="profileChipName">
+                {{ session.get('user_name', 'User Profile') }}
+            </span>
+
+            {% if session.get('user_id') %}
+                <a href="{{ url_for('logout') }}"
+                   style="
+                       margin-left: 12px;
+                       padding: 9px 14px;
+                       background: #dc2626;
+                       color: white;
+                       border-radius: 8px;
+                       text-decoration: none;
+                       font-size: 13px;
+                   ">
+                    Logout
+                </a>
+            {% else %}
+                <a href="{{ url_for('login') }}"
+                   style="
+                       margin-left: 12px;
+                       color: white;
+                       text-decoration: none;
+                   ">
+                    Login
+                </a>
+            {% endif %}
+
+        </div>
+
+    </header>
+
+
+
+        <!-- HOME VIEW -->
+
+        <section class="app-view active" id="home-view">
+
+            <section class="map-section">
+
+                <h2>Explore Route Map</h2>
+
+                <p class="section-sub">
+                    View Bengaluru pothole reports and the selected
+                    route on the interactive map.
+                </p>
+
+                <div id="map" class="map-box"></div>
+
+                <div class="map-legend">
+
+                    <span class="legend-item">
+                        <span class="legend-dot legend-red"></span>
+                        All Bengaluru reports
+                    </span>
+
+                    <span class="legend-item">
+                        <span class="legend-dot legend-orange"></span>
+                        Reports near selected route
+                    </span>
+
+                    <span class="legend-item">
+                        <span class="legend-dot legend-blue"></span>
+                        Selected route
+                    </span>
+
+                </div>
+
+                <p id="potholeCount"></p>
+
+            </section>
+
+
+            <!-- START AND DESTINATION -->
+
+            <form id="routeForm" class="location-panel">
+
+                <div>
+
+                    <label for="start">
+                        Starting Location
+                    </label>
+
+                    <input
+                        type="text"
+                        id="start"
+                        placeholder="Enter starting location"
+                        required
+                    >
+
+                    <button
+                        type="button"
+                        id="useCurrentLocationButton"
+                        style="display:block; width:100%; margin-top:9px; padding:11px 12px; background:#174b78; color:#fff; border:0; border-radius:9px; cursor:pointer;"
+                    >
+                        ◎ Use My Current Location
+                    </button>
+
+                </div>
+
+                <div>
+
+                    <label for="destination">
+                        Destination
+                    </label>
+
+                    <input
+                        type="text"
+                        id="destination"
+                        placeholder="Enter destination"
+                        required
+                    >
+
+                </div>
+
+                <button type="submit" id="findRoutesButton">
+                    Find Routes
+                </button>
+
+            </form>
+
+
+            <!-- STATUS -->
+
+            <div id="status" role="status" aria-live="polite"></div>
+
+
+            <!-- LOADING -->
+
+            <div id="loadingPanel" aria-live="polite">
+
+                <span id="loadingText">
+                    Analysing routes...
+                </span>
+
+            </div>
+
+
+            <!-- POTHOLE STATISTICS -->
+
+            <section class="statistics-section">
+
+                <h2>Pothole Statistics</h2>
+
+                <p class="section-sub">
+                    Summary of available reports and the currently
+                    selected route.
+                </p>
+
+                <div class="statistics-grid">
+
+                    <div class="stat-card">
+                        <span class="stat-value"
+                              id="totalReportsStat">—</span>
+                        <span class="stat-label">
+                            All open Bengaluru reports
+                        </span>
+                    </div>
+
+                    <div class="stat-card">
+                        <span class="stat-value"
+                              id="nearbyReportsStat">—</span>
+                        <span class="stat-label">
+                            Near selected route
+                        </span>
+                    </div>
+
+                    <div class="stat-card">
+                        <span class="stat-value"
+                              id="routesComparedStat">—</span>
+                        <span class="stat-label">
+                            Routes compared
+                        </span>
+                    </div>
+
+                    <div class="stat-card">
+                        <span class="stat-value"
+                              id="searchRadiusStat">—</span>
+                        <span class="stat-label">
+                            Search radius (metres)
+                        </span>
+                    </div>
+
+                    <div class="stat-card">
+                        <span class="stat-value"
+                              id="routeScoreStat">—</span>
+                        <span class="stat-label">
+                            Selected route score / 100
+                        </span>
+                    </div>
+
+                </div>
+
+                <p class="section-sub" style="margin-top:14px;">
+
+                    The route score is an indicative comparison
+                    based on reported potholes per kilometre.
+                    It is not an official road-safety rating.
+
+                </p>
+
+            </section>
+
+            <div id="routeInfo"></div>
+
+            <div id="potholeAnalysis"></div>
+
+        </section>
+
+
+        <!-- HOW IT WORKS VIEW -->
+
+        <section class="app-view" id="how-view">
+
+            <section class="dashboard-section how-it-works">
+
+                <h2>How It Works</h2>
+
+                <p class="how-intro">
+                    The application follows three main steps
+                    to compare routes using available pothole reports.
+                </p>
+
+                
+            <div class="how-steps">
+
+                <article class="how-step">
+
+            <div class="how-step-icon">📍</div>
+
+        <h3>1. Enter Locations</h3>
+
+        <p>
+            Enter your starting point and destination
+            in the provided location fields.
+        </p>
+
+    </article>
+
+
+    <article class="how-step">
+
+        <div class="how-step-icon">🛣️</div>
+
+        <h3>2. Analyse Routes</h3>
+
+        <p>
+            The system retrieves available routes
+            and checks their paths against nearby
+            pothole reports in the dataset.
+        </p>
+
+    </article>
+
+
+    <article class="how-step">
+
+        <div class="how-step-icon">📊</div>
+
+        <h3>3. Compare and Choose</h3>
+
+        <p>
+            Compare reported potholes, distance
+            and indicative route scores to choose
+            an available route.
+        </p>
+
+    </article>
+
+</div>
+
+
+
+                <div class="notice" style="
+                    margin-top:25px;
+                    padding:16px;
+                    background:#101e34;
+                    border-left:3px solid #70b8ff;
+                    border-radius:8px;
+                    color:#c5d5e8;
+                    font-size:13px;
+                    line-height:1.7;
+                ">
+
+                    <strong style="color:#70b8ff;">
+                        Note:
+                    </strong>
+
+                    The system analyses the routes returned by
+                    the routing service. The number of routes
+                    available may vary depending on the locations.
+
+                </div>
+
+            </section>
+
+        </section>
+
+
+
+        <!-- =================================
+             USER PROFILE VIEW
+        ================================== -->
+
+        <section class="app-view" id="profile-view">
+
+            <section class="dashboard-section">
+
+                <h2>User Profile</h2>
+
+                <p class="section-sub">
+                    Your details are loaded from the account you are currently logged in with.
+                </p>
+
+
+                <div id="profileForm" class="profile-form">
+
+                    <div>
+
+                        <label for="profileName">
+                            Name
+                        </label>
+
+                        <input
+                            type="text"
+                            id="profileName"
+                            placeholder="Enter your name"
+                            autocomplete="name"
+                            readonly
+                        >
+
+                    </div>
+
+
+                    <div>
+
+                        <label for="profileEmail">
+                            Email
+                        </label>
+
+                        <input
+                            type="email"
+                            id="profileEmail"
+                            placeholder="Enter your email"
+                            autocomplete="email"
+                            readonly
+                        >
+
+                    </div>
+
+
+                </div>
+
+
+                <div style="
+                    margin-top:25px;
+                    padding:18px;
+                    background:#101e34;
+                    border:1px solid #294466;
+                    border-radius:12px;
+                ">
+
+                    <h3 style="color:#70b8ff;">
+                        Profile Information
+                    </h3>
+
+                    <p>
+                        <strong>Name:</strong>
+                        <span id="displayProfileName">
+                            Not provided
+                        </span>
+                    </p>
+
+                    <p>
+                        <strong>Email:</strong>
+                        <span id="displayProfileEmail">
+                            Not provided
+                        </span>
+                    </p>
+
+                </div>
+
+
+                <p class="section-sub" style="margin-top:18px;">
+                    These details come from your Flask login session.
+                </p>
+
+            </section>
+
+        </section>
+
+
+
+        <!-- FOOTER -->
+
+        <footer class="site-footer">
+
+            <p>
+                <strong>Pothole Detection System</strong>
+            </p>
+
+            <p>
+                Helping users compare routes using available
+                pothole reports.
+            </p>
+
+            <p>
+                Academic Mini Project
+            </p>
+
+            <p>
+                Map data &copy; OpenStreetMap contributors |
+                Pothole data: Project Sadak dataset
+            </p>
+
+        </footer>
+
+    </main>
+
+</div>
+<!-- =====================================
+     WELCOME SCREEN
+===================================== -->
+
+<script>
+
+window.addEventListener('load', function () {
+
+    const welcomeScreen =
+        document.getElementById('welcome-screen');
+
+    setTimeout(function () {
+
+        welcomeScreen.classList.add('welcome-hidden');
+
+        setTimeout(function () {
+
+            welcomeScreen.remove();
+
+            map.invalidateSize();
+
+        }, 850);
+
+    }, 3000);
+
+});
+
+</script>
+
+
+<!-- =====================================
+     MAIN APPLICATION JAVASCRIPT
+===================================== -->
+
+<script>
+
+// =====================================
+// INITIALISE MAP
+// =====================================
+
+var map = L.map('map').setView([12.9716, 77.5946], 12);
+
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+
+    attribution: '&copy; OpenStreetMap contributors'
+
+}).addTo(map);
+
+
+// =====================================
+// GLOBAL VARIABLES
+// =====================================
+
+var markers = [];
+var potholeMarkers = [];
+var highlightedMarkers = [];
+var routeLines = [];
+
+var routeResults = [];
+var selectedRouteIndex = 0;
+var totalPotholeReports = 0;
+var currentLocationForRoute = null;
+
+// Live GPS navigation state
+var navigationWatchId = null;
+var vehicleMarker = null;
+var navigationAccuracyCircle = null;
+var isNavigationActive = false;
+
+var routeColors = [
+    '#1565c0',
+    '#8e24aa',
+    '#00897b',
+    '#ef6c00',
+    '#5e35b1'
+];
+
+
+// =====================================
+// LOADING INDICATOR
+// =====================================
+
+function setLoadingState(isLoading) {
+
+    const button =
+        document.getElementById('findRoutesButton');
+
+    const panel =
+        document.getElementById('loadingPanel');
+
+    button.disabled = isLoading;
+
+    button.innerText = isLoading
+        ? 'Analysing Routes...'
+        : 'Find Routes';
+
+    panel.style.display = isLoading ? 'block' : 'none';
+
+}
+
+function updateLoading(message) {
+
+    document.getElementById('loadingText').innerText =
+        message;
+
+}
+
+
+// =====================================
+// ROUTE SCORE
+// =====================================
+
+function calculateRouteScore(route) {
+
+    if (!route || !route.potholeResult) {
+        return null;
+    }
+
+    const distance = Number(route.distance_km);
+
+    const potholes = Number(
+        route.potholeResult.nearby_pothole_count
+    );
+
+    if (
+        !Number.isFinite(distance) ||
+        distance <= 0 ||
+        !Number.isFinite(potholes) ||
+        potholes < 0
+    ) {
+        return null;
+    }
+
+    const potholesPerKm = potholes / distance;
+
+    return Math.round(100 / (1 + potholesPerKm));
+
+}
+
+
+// =====================================
+// UPDATE STATISTICS
+// =====================================
+
+function updateStatistics(selectedRoute) {
+
+    document.getElementById('totalReportsStat').innerText =
+        totalPotholeReports || 0;
+
+    document.getElementById('routesComparedStat').innerText =
+        routeResults.length > 0
+            ? routeResults.length
+            : '—';
+
+    document.getElementById('nearbyReportsStat').innerText =
+        selectedRoute
+            ? selectedRoute.potholeResult.nearby_pothole_count
+            : '—';
+
+    document.getElementById('searchRadiusStat').innerText =
+        selectedRoute
+            ? selectedRoute.potholeResult.search_radius_metres
+            : '—';
+
+    const score = calculateRouteScore(selectedRoute);
+
+    document.getElementById('routeScoreStat').innerText =
+        score === null ? '—' : score;
+
+}
+
+
+// =====================================
+// SEARCH LOCATION
+// =====================================
+
+async function searchLocation(location) {
+
+    const response = await fetch('/geocode', {
+
+        method: 'POST',
+
+        headers: {
+            'Content-Type': 'application/json'
+        },
+
+        body: JSON.stringify({
+
+            location: location
+
+        })
+
+    });
+
+    const result = await response.json();
+
+    if (!response.ok) {
+
+        throw new Error(
+            result.error || 'Unable to find location: ' + location
+        );
+
+    }
+
+    return result;
+
+}
+
+
+// =====================================
+// GET AVAILABLE ROUTES
+// =====================================
+
+
+async function getRoute(start, destination) {
+
+    const response = await fetch('/route', {
+
+        method: 'POST',
+
+        headers: {
+            'Content-Type': 'application/json'
+        },
+
+        body: JSON.stringify({
+            start: start,
+            destination: destination
+        })
+
+    });
+
+    const result = await response.json();
+
+    if (!response.ok) {
+        throw new Error(
+            result.error || 'Unable to calculate routes.'
+        );
+    }
+
+    return result;
+}
+
+
+
+// =====================================
+// COUNT POTHOLES NEAR ROUTE
+// =====================================
+
+async function getRoutePotholes(coordinates) {
+
+    const response = await fetch('/count-route-potholes', {
+
+        method: 'POST',
+
+        headers: {
+            'Content-Type': 'application/json'
+        },
+
+        body: JSON.stringify({
+
+            coordinates: coordinates
+
+        })
+
+    });
+
+    const result = await response.json();
+
+    if (!response.ok) {
+
+        throw new Error(
+            result.error || 'Unable to analyse potholes.'
+        );
+
+    }
+
+    return result;
+
+}
+
+
+// =====================================
+// LOAD POTHOLE DATA
+// =====================================
+
+async function loadPotholes() {
+
+    const response = await fetch('/potholes');
+
+    if (!response.ok) {
+
+        throw new Error('Unable to load pothole dataset.');
+
+    }
+
+    const data = await response.json();
+
+    const potholes = Array.isArray(data)
+        ? data
+        : (data.potholes || []);
+
+    totalPotholeReports = potholes.length;
+
+    potholes.forEach(function (pothole) {
+
+        const latitude = Number(pothole.latitude);
+
+        const longitude = Number(pothole.longitude);
+
+        if (
+            !Number.isFinite(latitude) ||
+            !Number.isFinite(longitude)
+        ) {
+            return;
+        }
+
+        const marker = L.circleMarker(
+            [latitude, longitude],
+            {
+                radius: 5,
+                color: '#d32f2f',
+                fillColor: '#f44336',
+                fillOpacity: 0.8,
+                weight: 1
+            }
+        ).addTo(map);
+
+        marker.bindPopup(
+
+            '<b>Pothole Report</b><br>' +
+
+            'Area: ' +
+            (pothole.area || 'Not available') +
+
+            '<br>Severity: ' +
+            (pothole.severity || 'Unknown')
+
+        );
+
+        potholeMarkers.push(marker);
+
+    });
+
+    updateStatistics(null);
+
+    document.getElementById('potholeCount').innerText =
+
+        'Total open Bengaluru pothole reports: ' +
+        totalPotholeReports;
+
+}
+
+
+// =====================================
+// CLEAR PREVIOUS ROUTES
+// =====================================
+
+function clearPreviousRoutes() {
+
+    routeLines.forEach(function (line) {
+
+        map.removeLayer(line);
+
+    });
+
+    routeLines = [];
+
+    highlightedMarkers.forEach(function (marker) {
+
+        map.removeLayer(marker);
+
+    });
+
+    highlightedMarkers = [];
+
+}
+
+
+// =====================================
+// TURN-BY-TURN INSTRUCTION RENDERER
+// =====================================
+
+function escapeHTML(value) {
+    return String(value ?? '').replace(/[&<>"']/g, function (character) {
+        return ({
+            '&': '&amp;',
+            '<': '&lt;',
+            '>': '&gt;',
+            '"': '&quot;',
+            "'": '&#39;'
+        })[character];
+    });
+}
+
+function renderNavigationSteps(steps) {
+    const hasSteps = Array.isArray(steps) && steps.length > 0;
+
+    const stepItems = hasSteps ? steps.map(function (step, index) {
+        const distance = Number(step.distance_metres) || 0;
+        const distanceText = distance >= 1000
+            ? (distance / 1000).toFixed(1) + ' km'
+            : Math.round(distance) + ' m';
+
+        return `
+            <li class="turn-step">
+                <span class="turn-step-number">${index + 1}</span>
+                <div class="turn-step-copy">
+                    <strong>${escapeHTML(step.instruction)}</strong>
+                    <small>${distanceText}</small>
+                </div>
+            </li>
+        `;
+    }).join('') : '';
+
+    return `
+        <section class="turn-instructions">
+            <div class="turn-instructions-header">
+                <h3>Turn-by-turn directions</h3>
+                <button type="button" id="toggleDirectionsButton"
+                        class="toggle-directions-button" aria-expanded="true">
+                    − Minimize Directions
+                </button>
+            </div>
+            <div id="directionsContent" style="display:block;">
+                ${hasSteps
+                    ? `<p class="section-sub">Follow these route instructions. They are based on the selected route.</p>
+                       <ol class="turn-step-list">${stepItems}</ol>`
+                    : '<p>Directions are not available for this route.</p>'}
+            </div>
+        </section>
+    `;
+}
+
+
+// =====================================
+// DISPLAY SELECTED ROUTE
+// =====================================
+
+function displaySelectedRoute(index, focusMap = false) {
+
+    const selected = routeResults[index];
+
+    if (!selected) {
+        return;
+    }
+
+    selectedRouteIndex = index;
+
+    routeLines.forEach(function (line, i) {
+
+        if (i === index) {
+
+            line.setStyle({
+                weight: 7,
+                opacity: 1
+            });
+
+            line.bringToFront();
+
+        } else {
+
+            line.setStyle({
+                weight: 4,
+                opacity: 0.35
+            });
+
+        }
+
+    });
+
+    // When a user clicks a route card, bring the map into view
+    // and zoom the map to the selected route.
+    if (focusMap && routeLines[index]) {
+        const mapSection = document.querySelector('.map-section');
+
+        if (mapSection) {
+            mapSection.scrollIntoView({
+                behavior: 'smooth',
+                block: 'start'
+            });
+        }
+
+        setTimeout(function () {
+            map.invalidateSize();
+
+            const selectedBounds = routeLines[index].getBounds();
+            if (selectedBounds.isValid()) {
+                map.fitBounds(selectedBounds, {
+                    padding: [45, 45],
+                    maxZoom: 16,
+                    animate: true
+                });
+            }
+        }, 450);
+    }
+
+    highlightedMarkers.forEach(function (marker) {
+
+        map.removeLayer(marker);
+
+    });
+
+    highlightedMarkers = [];
+
+
+    const potholes =
+        selected.potholeResult.nearby_potholes || [];
+
+    potholes.forEach(function (pothole) {
+
+        const marker = L.circleMarker(
+
+            [pothole.latitude, pothole.longitude],
+
+            {
+                radius: 9,
+                color: '#e65100',
+                fillColor: '#ff9800',
+                fillOpacity: 1,
+                weight: 2
+            }
+
+        ).addTo(map);
+
+        marker.bindPopup(
+
+            '<b>Reported Pothole Near Route</b><br>' +
+
+            'Area: ' +
+            (pothole.area || 'Not available') +
+
+            '<br>Severity: ' +
+            (pothole.severity || 'Unknown')
+
+        );
+
+        highlightedMarkers.push(marker);
+
+    });
+
+
+    const score = calculateRouteScore(selected);
+
+
+    document.getElementById('potholeAnalysis').innerHTML = `
+
+        <section class="dashboard-section">
+
+            <h2>Selected Route Analysis</h2>
+
+            <p class="section-sub">
+                Details of the currently selected route.
+            </p>
+
+            <p>
+                <strong>Selected route:</strong>
+                Route ${index + 1}
+            </p>
+
+            <p>
+                <strong>Distance:</strong>
+                            ${Number(selected.distance_km).toFixed(2)} km
+            </p>
+
+            <p>
+                <strong>Estimated travel time:</strong>
+                ${Number(selected.duration_minutes).toFixed(1)} minutes
+            </p>
+
+            <p>
+                <strong>Nearby reported potholes:</strong>
+                ${selected.potholeResult.nearby_pothole_count}
+            </p>
+
+            <p>
+                <strong>Search radius:</strong>
+                ${selected.potholeResult.search_radius_metres} metres
+            </p>
+
+            <p>
+                <strong>Indicative route score:</strong>
+                ${score === null ? 'Not available' : score + '/100'}
+            </p>
+
+            <p class="section-sub">
+                Orange map markers indicate reported potholes
+                counted near this selected route.
+            </p>
+
+            <p class="section-sub">
+                The score is a dataset-based comparison,
+                not an official road-safety rating.
+            </p>
+
+            ${renderNavigationSteps(selected.navigation_steps)}
+
+            <div class="navigation-controls">
+                <h3>Live Navigation</h3>
+                <p>Start navigation to show your device's live GPS position on the selected route. Keep location permission enabled.</p>
+                <div class="navigation-actions">
+                    <button type="button" id="startNavigationButton">▶ Start Navigation</button>
+                    <button type="button" id="stopNavigationButton" class="stop-navigation" style="display:none;">■ Stop Navigation</button>
+                </div>
+                <div id="navigationStatus" role="status" aria-live="polite">Navigation is not started.</div>
+            </div>
+
+        </section>
+
+    `;
+
+
+    const toggleDirectionsButton = document.getElementById('toggleDirectionsButton');
+    const directionsContent = document.getElementById('directionsContent');
+
+    if (toggleDirectionsButton && directionsContent) {
+        toggleDirectionsButton.addEventListener('click', function () {
+            const isExpanded = directionsContent.style.display !== 'none';
+            directionsContent.style.display = isExpanded ? 'none' : 'block';
+            toggleDirectionsButton.textContent = isExpanded
+                ? '+ Show Directions'
+                : '− Minimize Directions';
+            toggleDirectionsButton.setAttribute('aria-expanded', String(!isExpanded));
+        });
+    }
+
+    document.querySelectorAll('.route-card').forEach(
+        function (card, i) {
+
+            card.classList.toggle('selected', i === index);
+
+        }
+    );
+
+    updateStatistics(selected);
+
+    const startNavigationButton = document.getElementById('startNavigationButton');
+    const stopNavigationButton = document.getElementById('stopNavigationButton');
+    if (startNavigationButton) {
+        startNavigationButton.addEventListener('click', startLiveNavigation);
+    }
+    if (stopNavigationButton) {
+        stopNavigationButton.addEventListener('click', stopLiveNavigation);
+    }
+
+}
+
+
+// =====================================
+// LIVE GPS NAVIGATION
+// =====================================
+
+function startLiveNavigation() {
+    const status = document.getElementById('navigationStatus');
+    const startButton = document.getElementById('startNavigationButton');
+    const stopButton = document.getElementById('stopNavigationButton');
+
+    if (!navigator.geolocation) {
+        status.textContent = 'This browser does not support GPS location.';
+        return;
+    }
+
+    if (!routeResults[selectedRouteIndex]) {
+        status.textContent = 'Please select a route before starting navigation.';
+        return;
+    }
+
+    if (navigationWatchId !== null) {
+        navigator.geolocation.clearWatch(navigationWatchId);
+        navigationWatchId = null;
+    }
+
+    status.textContent = 'Waiting for GPS location. Please allow location access in your browser.';
+    startButton.disabled = true;
+
+    navigationWatchId = navigator.geolocation.watchPosition(
+        function (position) {
+            const latitude = position.coords.latitude;
+            const longitude = position.coords.longitude;
+            const accuracy = position.coords.accuracy;
+            const currentPosition = [latitude, longitude];
+
+            const vehicleIcon = L.divIcon({
+                className: '',
+                html: '<div class="vehicle-location-marker">➤</div>',
+                iconSize: [36, 36],
+                iconAnchor: [18, 18]
+            });
+
+            if (!vehicleMarker) {
+                vehicleMarker = L.marker(currentPosition, {
+                    icon: vehicleIcon,
+                    zIndexOffset: 1000
+                }).addTo(map);
+                vehicleMarker.bindPopup('Your current GPS location');
+            } else {
+                vehicleMarker.setLatLng(currentPosition);
+            }
+
+            if (!navigationAccuracyCircle) {
+                navigationAccuracyCircle = L.circle(currentPosition, {
+                    radius: accuracy,
+                    color: '#1677ed',
+                    weight: 1,
+                    fillColor: '#1677ed',
+                    fillOpacity: 0.10
+                }).addTo(map);
+            } else {
+                navigationAccuracyCircle.setLatLng(currentPosition);
+                navigationAccuracyCircle.setRadius(accuracy);
+            }
+
+            // Keep the vehicle near the centre of the map as it moves.
+            map.setView(currentPosition, Math.max(map.getZoom(), 16), { animate: true });
+
+            isNavigationActive = true;
+            startButton.disabled = false;
+            startButton.style.display = 'none';
+            stopButton.style.display = 'inline-block';
+            status.textContent = 'Live GPS tracking is active. Location accuracy: about ' +
+                Math.round(accuracy) + ' metres.';
+        },
+        function (error) {
+            startButton.disabled = false;
+            const messages = {
+                1: 'Location permission was denied. Allow location access in your browser and try again.',
+                2: 'Your current location is unavailable. Check your device GPS or location settings.',
+                3: 'GPS request timed out. Please try again.'
+            };
+            status.textContent = messages[error.code] || 'Unable to get your GPS location.';
+            if (navigationWatchId !== null) {
+                navigator.geolocation.clearWatch(navigationWatchId);
+                navigationWatchId = null;
+            }
+        },
+        {
+            enableHighAccuracy: true,
+            maximumAge: 1000,
+            timeout: 20000
+        }
+    );
+}
+
+function stopLiveNavigation() {
+    if (navigationWatchId !== null && navigator.geolocation) {
+        navigator.geolocation.clearWatch(navigationWatchId);
+        navigationWatchId = null;
+    }
+    isNavigationActive = false;
+
+    const startButton = document.getElementById('startNavigationButton');
+    const stopButton = document.getElementById('stopNavigationButton');
+    const status = document.getElementById('navigationStatus');
+
+    if (startButton) {
+        startButton.disabled = false;
+        startButton.style.display = 'inline-block';
+    }
+    if (stopButton) stopButton.style.display = 'none';
+    if (status) status.textContent = 'Navigation stopped.';
+
+    if (navigationAccuracyCircle) {
+        map.removeLayer(navigationAccuracyCircle);
+        navigationAccuracyCircle = null;
+    }
+    if (vehicleMarker) {
+        map.removeLayer(vehicleMarker);
+        vehicleMarker = null;
+    }
+}
+
+// =====================================
+// DISPLAY ROUTE COMPARISON
+// =====================================
+
+function displayRouteCards() {
+
+    const routeInfo = document.getElementById('routeInfo');
+
+    routeInfo.innerHTML = `
+
+        <section class="dashboard-section">
+
+            <h2>Available Route Comparison</h2>
+
+            <p class="section-sub">
+                Compare available routes using recorded pothole
+                reports, distance and estimated travel time.
+            </p>
+
+            <div id="routeCards"></div>
+
+        </section>
+
+    `;
+
+    const routeCards =
+        document.getElementById('routeCards');
+
+
+    routeResults.forEach(function (route, index) {
+
+        const isBest = index === 0;
+
+        const score = calculateRouteScore(route);
+
+        const card = document.createElement('article');
+
+        card.className = 'route-card';
+
+        card.innerHTML = `
+
+            <h3>Route ${index + 1}</h3>
+
+            ${isBest
+                ? '<span class="recommended-badge">RECOMMENDED ROUTE</span>'
+                : '<span class="recommended-badge" style="background:#344b68;border-color:#59718f;">ALTERNATIVE ROUTE</span>'
+            }
+
+            <p>
+                <strong>Distance:</strong>
+                ${Number(route.distance_km).toFixed(2)} km
+            </p>
+
+            <p>
+                <strong>Estimated travel time:</strong>
+                ${Number(route.duration_minutes).toFixed(1)} minutes
+            </p>
+
+            <p>
+                <strong>Nearby reported potholes:</strong>
+                ${route.potholeResult.nearby_pothole_count}
+            </p>
+
+            <p>
+                <strong>Indicative route score:</strong>
+                ${score === null ? 'Not available' : score + '/100'}
+            </p>
+
+            <div class="score-meter">
+                <span style="width:${score === null ? 0 : score}%;"></span>
+            </div>
+
+            <p>
+                ${isBest
+                    ? 'Ranked first using the available route comparison.'
+                    : 'Alternative route for comparison.'
+                }
+            </p>
+
+            <p style="color:#70b8ff;">
+                Click to view this route on the map.
+            </p>
+
+        `;
+
+        card.addEventListener('click', function () {
+
+            displaySelectedRoute(index, true);
+
+        });
+
+        routeCards.appendChild(card);
+
+    });
+
+}
+
+
+// =====================================
+// USE CURRENT LOCATION AS ROUTE START
+// =====================================
+
+const useCurrentLocationButton = document.getElementById('useCurrentLocationButton');
+const startLocationInput = document.getElementById('start');
+
+useCurrentLocationButton.addEventListener('click', function () {
+    const status = document.getElementById('status');
+
+    if (!navigator.geolocation) {
+        status.textContent = 'This browser does not support location access.';
+        return;
+    }
+
+    useCurrentLocationButton.disabled = true;
+    useCurrentLocationButton.textContent = 'Getting your location...';
+    status.textContent = 'Please allow location access when your browser asks.';
+
+    navigator.geolocation.getCurrentPosition(
+        function (position) {
+            currentLocationForRoute = {
+                latitude: position.coords.latitude,
+                longitude: position.coords.longitude,
+                name: 'Your current location'
+            };
+
+            startLocationInput.value = 'Current location';
+            status.textContent = 'Current location detected. Enter your destination and click Find Routes.';
+
+            const point = [position.coords.latitude, position.coords.longitude];
+            map.setView(point, 16);
+
+            const icon = L.divIcon({
+                className: '',
+                html: '<div class="vehicle-location-marker">●</div>',
+                iconSize: [36, 36],
+                iconAnchor: [18, 18]
+            });
+
+            if (vehicleMarker) {
+                map.removeLayer(vehicleMarker);
+            }
+
+            vehicleMarker = L.marker(point, {
+                icon: icon,
+                zIndexOffset: 1000
+            }).addTo(map).bindPopup('Your current location');
+
+            useCurrentLocationButton.disabled = false;
+            useCurrentLocationButton.textContent = '◎ Use My Current Location';
+        },
+        function (error) {
+            const messages = {
+                1: 'Location permission was denied. Allow location access for this site and try again.',
+                2: 'Your current location is unavailable. Check your device location settings.',
+                3: 'Getting your location timed out. Please try again.'
+            };
+
+            status.textContent = messages[error.code] || 'Unable to get your current location.';
+            useCurrentLocationButton.disabled = false;
+            useCurrentLocationButton.textContent = '◎ Use My Current Location';
+        },
+        {
+            enableHighAccuracy: true,
+            maximumAge: 10000,
+            timeout: 20000
+        }
+    );
+});
+
+startLocationInput.addEventListener('input', function () {
+    if (startLocationInput.value.trim().toLowerCase() !== 'current location') {
+        currentLocationForRoute = null;
+    }
+});
+
+
+// =====================================
+// HANDLE ROUTE SEARCH
+// =====================================
+
+document.getElementById('routeForm').addEventListener(
+
+    'submit',
+
+    async function (event) {
+
+        event.preventDefault();
+
+        const startInput =
+            document.getElementById('start').value.trim();
+
+        const destinationInput =
+            document.getElementById('destination').value.trim();
+
+        const status =
+            document.getElementById('status');
+
+        const routeInfo =
+            document.getElementById('routeInfo');
+
+        const potholeAnalysis =
+            document.getElementById('potholeAnalysis');
+
+
+        if (!startInput || !destinationInput) {
+
+            status.innerText =
+                'Please enter both starting location and destination.';
+
+            return;
+
+        }
+
+        if (
+            startInput.toLowerCase() ===
+            destinationInput.toLowerCase()
+        ) {
+
+            status.innerText =
+                'Starting location and destination cannot be the same.';
+
+            return;
+
+        }
+
+
+        setLoadingState(true);
+
+        routeInfo.innerHTML = '';
+
+        potholeAnalysis.innerHTML = '';
+
+        status.innerText = '';
+
+        routeResults = [];
+
+        updateStatistics(null);
+
+
+        markers.forEach(function (marker) {
+
+            map.removeLayer(marker);
+
+        });
+
+        markers = [];
+
+        clearPreviousRoutes();
+
+
+        try {
+
+            updateLoading('Finding starting location...');
+
+            const startResult = currentLocationForRoute
+                ? currentLocationForRoute
+                : await searchLocation(startInput);
+
+
+            // Respect Nominatim public service rate limit only when geocoding the start.
+            if (!currentLocationForRoute) {
+                await new Promise(function (resolve) {
+                    setTimeout(resolve, 1100);
+                });
+            }
+
+
+            updateLoading('Finding destination...');
+
+            const destinationResult =
+                await searchLocation(destinationInput);
+
+
+            const startPoint = [
+
+                startResult.latitude,
+                startResult.longitude
+
+            ];
+
+            const destinationPoint = [
+
+                destinationResult.latitude,
+                destinationResult.longitude
+
+            ];
+
+
+            const startMarker = L.marker(startPoint)
+
+                .addTo(map)
+
+                .bindPopup(
+                    'Starting Point: ' + startResult.name
+                );
+
+
+            const destinationMarker = L.marker(destinationPoint)
+
+                .addTo(map)
+
+                .bindPopup(
+                    'Destination: ' + destinationResult.name
+                );
+
+
+            markers.push(startMarker, destinationMarker);
+
+
+            updateLoading('Finding available road routes...');
+
+
+            const routeResponse = await getRoute(
+                startResult,
+                destinationResult
+            );
+
+
+            if (
+                !routeResponse.routes ||
+                routeResponse.routes.length === 0
+            ) {
+
+                throw new Error(
+                    'No routes were found for these locations.'
+                );
+
+            }
+
+
+            for (
+                let i = 0;
+                i < routeResponse.routes.length;
+                i++
+            ) {
+
+                updateLoading(
+
+                    'Analysing potholes on route ' +
+                    (i + 1) + ' of ' +
+                    routeResponse.routes.length + '...'
+
+                );
+
+
+                const route = routeResponse.routes[i];
+
+                const potholeResult =
+                    await getRoutePotholes(
+                        route.geometry.coordinates
+                    );
+
+
+                routeResults.push({
+
+                    ...route,
+
+                    potholeResult: potholeResult
+
+                });
+
+            }
+
+
+            updateLoading('Comparing available routes...');
+
+
+            // Higher indicative score first.
+            // Shorter distance breaks ties.
+
+            routeResults.sort(function (a, b) {
+
+                const scoreA = calculateRouteScore(a);
+
+                const scoreB = calculateRouteScore(b);
+
+                if (scoreA !== scoreB) {
+
+                    return (scoreB ?? -1) - (scoreA ?? -1);
+
+                }
+
+                return a.distance_km - b.distance_km;
+
+            });
+
+
+            // DRAW AVAILABLE ROUTES
+
+            routeResults.forEach(function (route, index) {
+
+                const coordinates =
+                    route.geometry.coordinates.map(function (point) {
+
+                        return [point[1], point[0]];
+
+                    });
+
+
+                const line = L.polyline(coordinates, {
+
+                    color: routeColors[
+                        index % routeColors.length
+                    ],
+
+                    weight: 4,
+
+                    opacity: 0.55
+
+                }).addTo(map);
+
+
+                line.bindPopup(
+
+                    'Route ' + (index + 1) +
+
+                    '<br>Nearby reported potholes: ' +
+
+                    route.potholeResult.nearby_pothole_count
+
+                );
+
+
+                routeLines.push(line);
+
+            });
+
+
+            const allRouteLayers =
+                L.featureGroup(routeLines);
+
+
+            if (routeLines.length > 0) {
+
+                map.fitBounds(
+                    allRouteLayers.getBounds(),
+                    { padding: [40, 40] }
+                );
+
+            }
+
+
+            displayRouteCards();
+
+            displaySelectedRoute(0);
+
+
+            if (routeResults.length === 1) {
+
+                status.innerText =
+                    'One route was returned. Pothole analysis completed.';
+
+            } else {
+
+                status.innerText =
+                    'Route comparison completed! Select a route card to view it on the map.';
+
+            }
+
+
+        } catch (error) {
+
+            status.innerText =
+                error.message ||
+                'Something went wrong while analysing the routes.';
+
+        } finally {
+
+            setLoadingState(false);
+
+        }
+
+    }
+
+);
+
+
+// =====================================
+// LOAD POTHOLES ON PAGE OPEN
+// =====================================
+
+loadPotholes().catch(function (error) {
+
+    document.getElementById('potholeCount').innerText =
+        error.message;
+
+});
+
+
+// =====================================
+// SINGLE-PAGE SIDEBAR NAVIGATION
+// =====================================
+
+const navigationLinks =
+    document.querySelectorAll('.side-nav a[data-view]');
+
+const pageTitle =
+    document.querySelector('.topbar h1');
+
+
+navigationLinks.forEach(function (link) {
+
+    link.addEventListener('click', function (event) {
+
+        event.preventDefault();
+
+        const selectedView = link.dataset.view;
+
+
+        // HIDE ALL VIEWS
+
+        document.querySelectorAll('.app-view').forEach(
+            function (view) {
+
+                view.classList.remove('active');
+
+            }
+        );
+
+
+        // DISPLAY SELECTED VIEW
+
+        const targetView =
+            document.getElementById(selectedView);
+
+        if (targetView) {
+
+            targetView.classList.add('active');
+
+        }
+
+
+        // UPDATE SIDEBAR ACTIVE ITEM
+
+        navigationLinks.forEach(function (item) {
+
+            item.classList.remove('active');
+
+        });
+
+        link.classList.add('active');
+
+
+        // UPDATE PAGE TITLE
+
+        pageTitle.textContent = link.dataset.title;
+
+
+        // REFRESH MAP WHEN RETURNING HOME
+
+        if (selectedView === 'home-view') {
+
+            setTimeout(function () {
+
+                map.invalidateSize();
+
+            }, 100);
+
+        }
+
+
+        window.scrollTo({
+
+            top: 0,
+
+            behavior: 'smooth'
+
+        });
+
+    });
+
+});
+
+
+// =====================================
+// USER PROFILE
+// =====================================
+
+(function () {
+
+    const profileChip = document.querySelector('.profile-chip');
+    const nameInput = document.getElementById('profileName');
+    const emailInput = document.getElementById('profileEmail');
+    const chipName = document.getElementById('profileChipName');
+    const initial = document.getElementById('profileInitial');
+    const displayName = document.getElementById('displayProfileName');
+    const displayEmail = document.getElementById('displayProfileEmail');
+
+    // These values are rendered by Flask into HTML data attributes.
+    // No browser localStorage is used for account information.
+    const name = profileChip ? profileChip.dataset.userName || '' : '';
+    const email = profileChip ? profileChip.dataset.userEmail || '' : '';
+
+    if (nameInput) nameInput.value = name;
+    if (emailInput) emailInput.value = email;
+
+    if (chipName) chipName.textContent = name || 'User Profile';
+    if (initial) {
+        initial.textContent = name
+            ? name.trim().charAt(0).toUpperCase()
+            : 'U';
+    }
+
+    if (displayName) displayName.textContent = name || 'Not provided';
+    if (displayEmail) displayEmail.textContent = email || 'Not provided';
+
+})();
+
+</script>
+
+</body>
+</html>
